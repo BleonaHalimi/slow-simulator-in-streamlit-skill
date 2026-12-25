@@ -1,0 +1,61 @@
+# Slow simulator in Streamlit skill
+
+An agent skill for putting a slow or fragile engine (Julia, MATLAB, a solver, a large model) behind a [Streamlit](https://streamlit.io) app, without frozen pages or lost results. It isn't tied to any field.
+
+| Skill | What it does |
+| --- | --- |
+| [`slow-simulator-in-streamlit`](skills/slow-simulator-in-streamlit/SKILL.md) | Sets up a persistent worker process, warm-up, a safe cache, background batches, Cancel and retry, from a tested template |
+
+It comes from building an MRI protocol learning tool, and covers problems that project had to solve:
+
+- a first simulation that took 63 s, and 5 s after a warm-up;
+- "finished without saving a result", which had four causes;
+- pages that stayed blank while someone else simulated;
+- old results shown after a code edit.
+
+## Install
+
+```shell
+npx skills add BleonaHalimi/slow-simulator-in-streamlit-skill
+```
+
+Or copy `skills/slow-simulator-in-streamlit/` into your agent's skills folder, such as `~/.claude/skills/` for Claude Code.
+
+## Layout
+
+```text
+skills/slow-simulator-in-streamlit/
+├── SKILL.md          the design, the rules and what happens without them
+└── assets/template/  a small working app to copy, with its tests
+```
+
+## Test
+
+```shell
+pip install -r requirements-dev.txt
+python -m pytest -q tests
+cd skills/slow-simulator-in-streamlit/assets/template
+python -m pytest -q
+```
+
+## Security
+
+Read any skill before you install it, this one included: an agent follows its text and may run its scripts.
+
+- The code in this repository makes no network requests, reads no credentials and sends no data anywhere.
+- The template starts `engine.py` as a local process, and writes results and logs to `output/`. Its Streamlit settings accept connections from your own computer only. It has no login, so add one before you open it to anyone else.
+- `tests/test_safety.py` runs on every change, and fails on network libraries, dynamic code, shell commands or hidden text.
+- The skill never asks an agent to skip permission prompts or hide what it does.
+
+If you find a security problem, report it privately under this repository's **Security** tab, if that is open, or open an issue without the details.
+
+## Related skills
+
+- [mri-bloch-simulation](https://github.com/BleonaHalimi/mri-bloch-simulation-skill)
+- [honest-simulation-results](https://github.com/BleonaHalimi/honest-simulation-results-skill)
+- [synthetic-anatomy-and-licences](https://github.com/BleonaHalimi/synthetic-anatomy-and-licences-skill)
+- [mri-protocol-advisor](https://github.com/BleonaHalimi/mri-protocol-advisor-skill)
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

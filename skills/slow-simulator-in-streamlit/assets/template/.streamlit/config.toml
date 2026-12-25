@@ -1,0 +1,10 @@
+[server]
+# This computer only. Without it, Streamlit accepts connections from the whole local network.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Visitors see that something failed, not the traceback.
+showErrorDetails = "none"
