@@ -2,6 +2,10 @@
 
 An agent skill for putting a slow or fragile engine (Julia, MATLAB, a solver, a large model) behind a [Streamlit](https://streamlit.io) app, without frozen pages or lost results. It isn't tied to any field.
 
+![Two Streamlit apps running the same simulation. In the first, moving the slider during the simulation loses the result. In the second, a preview appears, the page stays usable and the result is kept.](docs/demo.gif)
+
+The same app and the same slow simulation. On the left it runs in the page, and moving the slider loses the result. On the right is this skill's template.
+
 | Skill | What it does |
 | --- | --- |
 | [`slow-simulator-in-streamlit`](skills/slow-simulator-in-streamlit/SKILL.md) | Sets up a persistent worker process, warm-up, a safe cache, background batches, Cancel and retry, from a tested template |
