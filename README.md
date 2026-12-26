@@ -18,6 +18,21 @@ It comes from building an MRI protocol learning tool, and covers problems that p
 - old results shown after a code edit, also one in a helper module;
 - a result lost because the user moved a slider before it came.
 
+## Does it help?
+
+Claude Code did three new tasks from ordinary requests that mentioned no problem: a page for a slow solver, a "Run all" button for an existing app, and a disk cache for a slow function. Each was run twice per model (Claude Sonnet 5.6 and Claude Haiku 5.5), with and without the skill.
+
+| Runs that passed every check | With the skill | Without |
+| --- | --- | --- |
+| Page for a slow solver | **4 of 4** | 0 of 4 |
+| "Run all" button | **4 of 4** | 0 of 4 |
+| Disk cache | 4 of 4 | 4 of 4 |
+
+- All eight failures were the same: the page was blocked until the engine had finished, 8 to 17 seconds. Everything else those pages did was right.
+- The cache task shows no difference: both models did it well without the skill.
+- Runs with the skill took about twice as long (3 minutes against 1.5).
+- The author of the skill wrote the tasks and the checks, and 12 runs per side are few. [How it was tested](docs/evaluation.md).
+
 ## Install
 
 ```shell
