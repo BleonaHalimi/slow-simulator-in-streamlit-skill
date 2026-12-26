@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from cache import Cache, local_sources, save
 from jobs import Batch
 from worker import JobError, Worker
 
@@ -129,6 +130,51 @@ def test_cancel_keeps_the_job_under_way_and_starts_no_other(worker):
     assert worker.find({"sleep": 1}) and worker.find({"n": 2}) is None
 
 
+def test_an_edit_of_any_imported_module_gives_new_results(tmp_path):
+    (tmp_path / "engine.py").write_text("import numpy\nfrom physics import run\nfrom parts import coil\n")
+    (tmp_path / "physics.py").write_text("from constants import GAIN\n")
+    (tmp_path / "constants.py").write_text("GAIN = 1\n")
+    (tmp_path / "unrelated.py").write_text("")
+    (tmp_path / "parts").mkdir()
+    (tmp_path / "parts/__init__.py").write_text("")
+    (tmp_path / "parts/coil.py").write_text("from parts.wire import turns\nfrom .shield import can\n")
+    (tmp_path / "parts/wire.py").write_text("")
+    (tmp_path / "parts/shield.py").write_text("")
+    names = {p.relative_to(tmp_path.resolve()).as_posix() for p in local_sources(tmp_path / "engine.py")}
+    assert names == {
+        "engine.py",
+        "physics.py",
+        "constants.py",
+        "parts/__init__.py",
+        "parts/coil.py",
+        "parts/wire.py",
+        "parts/shield.py",
+    }
+    cache = Cache(tmp_path / "results", tmp_path / "engine.py")
+    before = cache.path({"a": 1, "b": 2})
+    assert before == cache.path({"b": 2, "a": 1})
+    (tmp_path / "constants.py").write_text("GAIN = 2\n")
+    assert before != cache.path({"a": 1, "b": 2})
+
+
+def test_many_writers_and_readers_of_one_result(tmp_path):
+    path, wrong = tmp_path / "result.npz", []
+
+    def work():
+        try:
+            for _ in range(15):
+                save(path, x=np.arange(20000))
+                with np.load(path) as data:
+                    assert data["x"][-1] == 19999
+        except Exception as exc:
+            wrong.append(exc)
+
+    threads = [threading.Thread(target=work) for _ in range(6)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert not wrong and [p.name for p in tmp_path.iterdir()] == ["result.npz"]
+
+
 def test_the_template_engine_and_page(tmp_path, monkeypatch):
     testing = pytest.importorskip("streamlit.testing.v1")
     real = Worker(HERE / "engine.py", output=tmp_path)
@@ -140,7 +186,7 @@ def test_the_template_engine_and_page(tmp_path, monkeypatch):
     finally:
         real.close()
     monkeypatch.setenv("ENGINE_WARM_UP", "0")
-    for name in ("app.py", "engine.py"):
+    for name in ("app.py", "engine.py", "cache.py"):
         shutil.copy(HERE / name, tmp_path / name)
     page = testing.AppTest.from_file(str(tmp_path / "app.py"), default_timeout=30).run()
     page.button(key="simulate").click().run()
@@ -149,6 +195,12 @@ def test_the_template_engine_and_page(tmp_path, monkeypatch):
     assert not page.exception and page.session_state["shown"]["size"] == 400
     page.slider(key="frequency").set_value(20.0).run()
     assert not page.exception and page.session_state["shown"]["frequency"] == 10  # kept, and marked out of date
+    page.slider(key="frequency").set_value(30.0).run()
+    page.button(key="simulate").click().run()
+    page.slider(key="frequency").set_value(35.0).run()  # moved before the result came
+    page.session_state["batch"].wait(30)
+    page.run()
+    assert not page.exception and page.session_state["shown"]["frequency"] == 30  # not lost
     page.slider(key="frequency").set_value(0.0).run()
     page.button(key="simulate").click().run()
     page.session_state["batch"].wait(30)

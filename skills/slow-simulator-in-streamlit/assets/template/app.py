@@ -9,14 +9,14 @@ from jobs import Batch
 from worker import Worker
 
 HERE = Path(__file__).parent
-SOURCES: list[Path] = []  # every file engine.py imports that can change a result
+DATA: list[Path] = []  # data files that can change a result; edits to the code are noticed by themselves
 PACKAGES = ["numpy"]  # every package that can change a result
 PREVIEW, FULL = 60, 400
 
 
 @st.cache_resource
 def get_worker() -> Worker:
-    worker = Worker(HERE / "engine.py", SOURCES, PACKAGES, HERE / "output")
+    worker = Worker(HERE / "engine.py", DATA, PACKAGES, HERE / "output")
     atexit.register(worker.close)
     return worker
 
@@ -54,8 +54,9 @@ elif batch is not None and batch.failures:
         st.session_state["batch"] = Batch(worker, again)
         st.rerun()
 
-# The best result for these inputs, or else the last one shown, marked as out of date.
-for job in reversed(jobs):
+# The best result for these inputs. Or else the last batch's, because the user may have moved the slider before it came,
+# and would otherwise never see it. Or else the last one shown.
+for job in [*reversed(jobs), *reversed(batch.jobs if batch is not None else [])]:
     if path := worker.find(job):
         st.session_state["shown"] = {"path": str(path), **job}
         break

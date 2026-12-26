@@ -8,14 +8,15 @@ The same app and the same slow simulation. On the left it runs in the page, and 
 
 | Skill | What it does |
 | --- | --- |
-| [`slow-simulator-in-streamlit`](skills/slow-simulator-in-streamlit/SKILL.md) | Sets up a persistent worker process, warm-up, a safe cache, background batches, Cancel and retry, from a tested template |
+| [`slow-simulator-in-streamlit`](skills/slow-simulator-in-streamlit/SKILL.md) | Gives an agent a tested template: a persistent worker process, warm-up, background jobs, Cancel and retry, and a disk cache that follows code edits |
 
 It comes from building an MRI protocol learning tool, and covers problems that project had to solve:
 
 - a first simulation that took 63 s, and 5 s after a warm-up;
 - "finished without saving a result", which had four causes;
 - pages that stayed blank while someone else simulated;
-- old results shown after a code edit.
+- old results shown after a code edit, also one in a helper module;
+- a result lost because the user moved a slider before it came.
 
 ## Install
 
@@ -29,7 +30,7 @@ Or copy `skills/slow-simulator-in-streamlit/` into your agent's skills folder, s
 
 ```text
 skills/slow-simulator-in-streamlit/
-├── SKILL.md          the design, the rules and what happens without them
+├── SKILL.md          the steps, and the rules if you change the worker
 └── assets/template/  a small working app to copy, with its tests
 ```
 

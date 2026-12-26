@@ -6,12 +6,12 @@ Started by `worker.py` as `python engine.py`. Reads one JSON request per line, a
 import json
 import os
 import sys
-import threading
 import time
 import traceback
 from pathlib import Path
 
 import numpy as np
+from cache import save
 
 MARK = "@engine "  # separates answers from anything the engine prints itself
 
@@ -37,14 +37,6 @@ def warm_up() -> None:
     run({"frequency": 1.0, "size": 4})
 
 
-def save(arrays: dict[str, np.ndarray], target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(f"{target.stem}.{os.getpid()}.{threading.get_ident()}.part")
-    with partial.open("wb") as file:
-        np.savez_compressed(file, **arrays)
-    partial.replace(target)  # readers see the whole file or none
-
-
 def serve() -> None:
     if os.environ.get("ENGINE_WARM_UP", "1") != "0":
         try:
@@ -55,7 +47,7 @@ def serve() -> None:
         error = None
         try:
             request = json.loads(line)
-            save(run(request["job"]), Path(request["target"]))
+            save(Path(request["target"]), **run(request["job"]))
         except CannotRun as exc:
             error = str(exc)
         except Exception:  # must not end the process; the details go to the log through stderr

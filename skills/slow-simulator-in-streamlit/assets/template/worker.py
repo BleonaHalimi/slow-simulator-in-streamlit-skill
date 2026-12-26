@@ -1,14 +1,14 @@
 """Keeps one engine process open and gives it one job at a time. Safe to share between threads and sessions."""
 
-import hashlib
 import json
 import subprocess
 import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from importlib.metadata import version
 from pathlib import Path
+
+from cache import Cache
 
 MARK = "@engine "  # the same as in engine.py
 
@@ -25,16 +25,15 @@ class Worker:
     def __init__(
         self,
         engine: Path,
-        sources: Sequence[Path] = (),
+        extra: Sequence[Path] = (),
         packages: Sequence[str] = (),
         output: Path = Path("output"),
         timeout: float = 1800,
     ) -> None:
-        """`sources` are the files, and `packages` the installed packages, that can change a result."""
+        """Edits to the engine file and the modules beside it are noticed. `extra` lists data files, and `packages`
+        installed packages, that can change a result as well."""
         self._engine = Path(engine).resolve()
-        self._sources = [self._engine, *(Path(s).resolve() for s in sources)]
-        self._packages = [f"{p} {version(p)}" for p in packages]
-        self._results = Path(output).resolve() / "results"
+        self._cache = Cache(Path(output) / "results", engine, extra, packages)
         self._logs = Path(output).resolve() / "logs"
         self._timeout = timeout
         self._lock = threading.Lock()
@@ -42,16 +41,9 @@ class Worker:
         self._code: list[str] = []  # the code the process started with
         self._log = None
 
-    def _code_now(self) -> list[str]:
-        return [hashlib.sha256(s.read_bytes()).hexdigest() for s in self._sources] + self._packages
-
-    def _path(self, job: dict, code: list[str]) -> Path:
-        key = json.dumps([job, code], sort_keys=True)
-        return self._results / f"{hashlib.sha256(key.encode()).hexdigest()[:24]}.npz"
-
     def find(self, job: dict) -> Path | None:
         """The result for this job made with today's code, or None. Never waits."""
-        path = self._path(job, self._code_now())
+        path = self._cache.path(job)
         return path if path.exists() else None
 
     def start(self) -> None:
@@ -70,7 +62,7 @@ class Worker:
             for attempt in (1, 2):
                 self._start()
                 # The name comes from the code this process runs, and is not worked out again afterwards.
-                path = self._path(job, self._code)
+                path = self._cache.path(job, self._code)
                 if path.exists():
                     return path
                 try:
@@ -92,7 +84,7 @@ class Worker:
             self._stop()
 
     def _start(self) -> None:
-        code = self._code_now()
+        code = self._cache.code_now()
         if self._process and (self._process.poll() is not None or self._code != code):
             self._stop()  # it ended, or it runs old code
         if self._process is None:

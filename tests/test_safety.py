@@ -10,10 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 SKILL = ROOT / "skills"
 IMPORTS = {
+    "ast",
     "atexit",
+    "cache",
     "collections",
     "hashlib",
     "importlib",
+    "io",
     "jobs",
     "json",
     "numpy",
@@ -31,6 +34,7 @@ IMPORTS = {
 }  # nothing else, so nothing that opens a connection
 SUBPROCESS = {"worker.py"}  # files that may start a process
 BANNED_CALLS = {"eval", "exec", "compile", "__import__", "system", "popen", "import_module", "rmtree", "unlink"}
+DELETES = {"cache.py": ["partial.unlink()"]}  # the only deletion: a temporary file that cache.py itself just wrote
 
 
 def test_code_does_only_what_is_expected():
@@ -46,7 +50,8 @@ def test_code_does_only_what_is_expected():
                     assert top != "subprocess" or file.name in SUBPROCESS, f"{file.name} starts processes"
             if isinstance(node, ast.Call):
                 called = getattr(node.func, "id", getattr(node.func, "attr", ""))
-                assert called not in BANNED_CALLS, f"{file.name}:{node.lineno} calls {called}"
+                allowed = ast.unparse(node) in DELETES.get(file.name, [])
+                assert allowed or called not in BANNED_CALLS, f"{file.name}:{node.lineno} calls {called}"
                 for keyword in node.keywords:
                     on = not (isinstance(keyword.value, ast.Constant) and keyword.value.value is False)
                     assert not (keyword.arg in ("shell", "allow_pickle") and on), f"{file.name}:{node.lineno}"
